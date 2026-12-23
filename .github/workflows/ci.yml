@@ -1,0 +1,22 @@
+name: build and test
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenCV, GoogleTest and CMake
+        run: sudo apt-get update && sudo apt-get install -y libopencv-dev libgtest-dev cmake
+      - name: Download ONNX Runtime
+        run: |
+          curl -sL https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-x64-1.22.0.tgz | tar xz
+          ORT=$PWD/onnxruntime-linux-x64-1.22.0
+          # The release puts headers directly in include/; the code expects include/onnxruntime/
+          mkdir -p $ORT/include/onnxruntime && cp $ORT/include/*.h $ORT/include/onnxruntime/
+          echo "ORT=$ORT" >> $GITHUB_ENV
+      - name: Build
+        run: |
+          cmake -S . -B build -DONNXRUNTIME_ROOT=$ORT
+          cmake --build build -j4
+      - name: Unit tests
+        run: cd build && LD_LIBRARY_PATH=$ORT/lib ctest --output-on-failure
